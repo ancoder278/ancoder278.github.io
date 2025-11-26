@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>A!'s Rng</title>
+    <style>
+        body { 
+            font-family: Arial; 
+            background: radial-gradient(circle at 60% 40%, #232526 0%, #414345 100%);
+            color: #eee; 
+            text-align: center; 
+            min-height: 100vh;
+            margin: 0;
+        }
+        .result-container { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -60%); width: 100%; z-index: 60; pointer-events: none; }
+        .result { font-size: 4em; font-weight: bold; margin-top: 0; margin-bottom: 10px; color: #eee; text-shadow: 0 2px 16px rgba(0,0,0,0.15); min-height: 1.2em; }
+        .rarity { font-size: 2em; color: #ffd700; margin-top: 10px; text-shadow: 0 2px 8px rgba(0,0,0,0.10); min-height: 1em; }
+
+        /* top-right features */
+        .features-panel { position: fixed; top: 20px; right: 20px; width: 420px; z-index: 50; text-align: left; display:flex; align-items:center; gap:8px; }
+        .feature-btn { display: inline-flex; align-items:center; gap:8px; margin: 5px 0; padding: 8px 12px; background: #66a6ff; color: #062832; border: none; border-radius: 8px; cursor: pointer; font-size: 0.95em; font-weight:700; }
+        .feature-btn.inactive { background:#444; color:#fff; }
+        .inv-btn { background:#444; color:#fff; padding:8px 10px; border-radius:8px; border:none; cursor:pointer; font-weight:700; display:flex; gap:8px; align-items:center; }
+        .collections-title { font-weight: bold; margin-bottom: 8px; font-size: 1.05em; display: flex; align-items: center; gap:8px; color: #fff; }
+        .coin-box { background: linear-gradient(90deg,#1e90ff,#66a6ff); color:#062832; padding:8px 12px; border-radius:8px; font-weight:700; margin-left: auto; display:flex; align-items:center; gap:8px; }
+
+        /* right panel that contains both collection & inventory (tabs) */
+        .right-panel { position:fixed; right:20px; top:72px; width:420px; z-index:55; pointer-events:auto; }
+        .tab-header { display:flex; gap:8px; margin-bottom:10px; }
+        .tab { flex:1; text-align:center; padding:8px 10px; border-radius:8px; cursor:pointer; background:#2b2b2b; color:#bbb; font-weight:700; }
+        .tab.active { background:#66a6ff; color:#062832; }
+
+        .feature-box { background:#232526; padding:12px; border-radius:10px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); color:#eee; max-height:480px; overflow:auto; display:none; }
+        .feature-box.active { display:block; }
+
+        /* stats & shop */
+        .stats-panel { position: fixed; top: 20px; left: 20px; width: 340px; z-index: 40; text-align: left; }
+        .stat-box { background: #232526; border-radius: 10px; margin: 10px 0; padding: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); color: #eee; }
+        .stat-title { font-weight: bold; margin-bottom: 6px; font-size: 1em; color:#66a6ff; }
+        .stat-value { font-size: 2.2em; font-weight: bold; color: #ffd700; text-align:center; margin:6px 0; }
+        .best-item { display:flex; flex-direction:column; gap:6px; padding:10px; background:#414345; border-radius:8px; }
+        .best-item-name { font-weight:700; font-size:1.05em; text-align:center; }
+        .best-item-rarity { font-size:0.9em; color:#bbb; text-align:center; }
+
+        .collections-list { list-style:none; padding:0; margin:0; max-height:320px; overflow:auto; }
+        .collections-list li { margin:6px 0; font-size:0.95em; display:flex; align-items:center; justify-content:space-between; background:#414345; border-radius:6px; padding:8px 10px; }
+        .equip-btn { background: #ffd700; color: #222; border:none; border-radius:6px; padding:4px 10px; cursor:pointer; font-size:0.9em; }
+        .equip-btn.active { background:#66a6ff; color:#fff; }
+
+        /* inventory inside right panel */
+        .inventory-list { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; }
+        .inv-item { display:flex; justify-content:space-between; align-items:center; background:#3a3a3a; padding:8px; border-radius:8px; color:#fff; }
+        .inv-item .meta { color:#bbb; font-size:0.9em; }
+
+        /* dice & auto */
+        .dice-container { position: fixed; bottom: 40px; left: 50%; transform:translateX(-50%); z-index:30; display:flex; gap:12px; align-items:center; pointer-events:auto; }
+        .dice-btn { font-size: 1.2em; padding: 16px 26px; cursor: pointer; background: #fff; color: #ff0080; border: none; border-radius: 12px; box-shadow: 0 6px 24px rgba(102,166,255,0.18); transition: transform .12s; font-weight:700; }
+        .dice-btn.rolling { transform: scale(0.98); opacity:0.9; }
+        .auto-btn { position:relative; padding: 12px 14px; border-radius:10px; background:#444; color:#fff; border:none; cursor:pointer; font-weight:700; }
+        .auto-btn.locked { opacity:0.5; cursor:default; }
+        .auto-lock { position:absolute; right:6px; top:6px; font-size:12px; background:#222; padding:2px 6px; border-radius:6px; color:#fff; }
+
+        /* simple visual effects for rare items */
+        .rare-flash { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); padding: 12px 22px; border-radius: 12px; z-index: 70; font-weight:900; pointer-events:none; animation: rareFade 1600ms ease-out forwards; }
+        @keyframes rareFade { 0% { opacity:0; transform: translate(-50%, -8px) scale(0.9); } 10% { opacity:1; transform: translate(-50%, 0) scale(1.05); } 100% { opacity:0; transform: translate(-50%, -48px) scale(0.95); } }
+
+        /* small particle canvas */
+        #particleCanvas { position: fixed; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:65; }
+
+        /* shop list */
+        .shop-list { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; }
+        .shop-item { background:#2b2b2b; padding:8px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; color:#eee; }
+        .shop-buy { background:#66a6ff; color:#062832; padding:6px 8px; border-radius:6px; border:none; cursor:pointer; font-weight:700; }
+
+        /* modal */
+        .modal-overlay { position:fixed; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); display:none; z-index:90; align-items:center; justify-content:center; }
+        .modal { background:#222; padding:14px; border-radius:12px; color:#eee; min-width:300px; max-width:90%; }
+        .modal h3 { margin:0 0 8px 0; }
+        .close-btn { background:#444; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; }
+
+        /* small helpers */
+        .muted { color:#bbb; font-size:0.9em; }
+    </style>
+</head>
+<body>
+    <h1 style="margin:18px 0 0 0;">A!'s Rng</h1>
+
+    <div class="features-panel">
+        <button id="collectionBtn" class="feature-btn active">Collection</button>
+        <button id="inventoryTabBtn" class="feature-btn inactive">Inventory</button>
+        <div class="coin-box" id="coinBox">🪙 <span id="coinCount">0</span></div>
+    </div>
+
+    <div class="result-container">
+        <div id="result" class="result"></div>
+        <div id="rarity" class="rarity"></div>
+    </div>
+
+    <div class="right-panel">
+        <div class="tab-header">
+            <div id="tabCollection" class="tab active">Collection</div>
+            <div id="tabInventory" class="tab">Inventory</div>
+        </div>
+
+        <div id="collectionPanel" class="feature-box active">
+            <div class="collections-title">Collection</div>
+            <ul id="galleryList" class="collections-list"></ul>
+        </div>
+
+        <div id="inventoryPanel" class="feature-box">
+            <div class="collections-title">Inventory</div>
+            <div style="margin-bottom:8px; font-size:0.95em; color:#bbb;">Potions and Equipment</div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+                <div style="flex:1;">
+                    <div style="font-weight:700; color:#66a6ff; margin-bottom:6px;">Potions</div>
+                    <ul id="invPotions" class="inventory-list"></ul>
+                </div>
+                <div style="flex:1;">
+                    <div style="font-weight:700; color:#66a6ff; margin-bottom:6px;">Equipment</div>
+                    <ul id="invEquipment" class="inventory-list"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="stats-panel">
+        <div class="stat-box">
+            <div class="stat-title">📊 Roll Count</div>
+            <div class="stat-value" id="rollCount">0</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-title">⭐ Best Item Ever</div>
+            <div class="best-item" id="bestItemBox">
+                <div class="best-item-name" id="bestItemName">None</div>
+                <div class="best-item-rarity" id="bestItemRarity">-</div>
+            </div>
+        </div>
+
+        <div class="stat-box" id="shopBox">
+            <div class="stat-title">🛒 Shop</div>
+            <ul class="shop-list" id="shopList"></ul>
+        </div>
+    </div>
+
+    <canvas id="particleCanvas"></canvas>
+
+    <div class="dice-container">
+        <button id="diceBtn" class="dice-btn">🎲 Roll Dice</button>
+        <button id="autoBtn" class="auto-btn locked">Auto Roll <span class="auto-lock">locked</span></button>
+    </div>
+
+    <script>
+        // RNG table (items added)
+        const rngTable = [
+            { name: "THE CHOOSEN ONE", chance: 1/1000000000, rarity: "1 in 1000000000", color: "linear-gradient(90deg, #ff0080 0%, #ffd700 50%, #00fff7 100%)" },
+            { name: "Secret", chance: 1/100000000, rarity: "1 in 100000000", color: "linear-gradient(90deg,#000000 0%, #ffffff 100%)" },
+            { name: "Oblivion", chance: 1/1000000, rarity: "1 in 1000000", color: "linear-gradient(90deg,#cfcfcf,#ffffff)" },
+            { name: "Mythical", chance: 1/100000, rarity: "1 in 100000", color: "orange" },
+            { name: "Legendary", chance: 1/10000, rarity: "1 in 10000", color: "#ffd700" },
+            { name: "SVBK", chance: 1/20000, rarity: "1 in 20000", color: "linear-gradient(90deg,#ff0018 0%, #ffffff 45%, #ffd700 100%)" },
+            { name: "Holy Flower", chance: 1/3636, rarity: "1 in 3636", color: "linear-gradient(90deg,#ffd700,#b8ffb0)" },
+            { name: "Toi cam nhon mot minh", chance: 1/1000, rarity: "1 in 1000", color: "linear-gradient(90deg,#6b2a8a,#000000)" },
+            { name: "Wibu", chance: 1/234, rarity: "1 in 234", color: "#d8b7ff" },
+            { name: "T1", chance: 1/6, rarity: "1 in 6", color: "#ff4136" },
+            { name: "Thanh Hoas", chance: 1/36, rarity: "1 in 36", color: "#b7f59a" },
+            { name: "Whi-", chance: 1/100, rarity: "1 in 100", color: "#ffffff" },
+            { name: "Epic", chance: 1/100, rarity: "1 in 100", color: "#b10dc9" },
+            { name: "GEN.G", chance: 1/100, rarity: "1 in 100", color: "linear-gradient(90deg, #A58721 0%, #000000 100%)" },
+            { name: "Chill", chance: 1/10, rarity: "1 in 10", color: "#5bd2e2" },
+            { name: "Gacha enjoyer", chance: 1/10, rarity: "1 in 10", color: "#6ee7b7" },
+            { name: "Ni-", chance: 1/3, rarity: "1 in 3", color: "#000000" },
+            { name: "Rare", chance: 1/16, rarity: "1 in 16", color: "#0074d9" },
+            { name: "Uncommon", chance: 1/4, rarity: "1 in 4", color: "#2ecc40" },
+            { name: "Common", chance: 1/2, rarity: "1 in 2", color: "#fff" }
+        ];
+
+        // shop items (customer is equipment)
+        const shopItems = [
+            { id:'customer', name:'Customer', cost:2000, desc:"(equipment) +100% coins & +40% luck", type:'equipment', coinMult:2, luckBonus:40 },
+            { id:'luck1', name:'Luck Potion I', cost:10, desc:'+10% luck (use from inventory)', type:'potion', luck:10, duration:10*60*1000 },
+            { id:'luck2', name:'Luck Potion II', cost:100, desc:'+50% luck (use from inventory)', type:'potion', luck:50, duration:10*60*1000 },
+            { id:'luck3', name:'Luck Potion III', cost:1000, desc:'+100% luck (use from inventory)', type:'potion', luck:100, duration:10*60*1000 }
+        ];
+
+        // localStorage helpers
+        function getCollections(){ return JSON.parse(localStorage.getItem('gachaRngCollections')||'[]'); }
+        function setCollections(v){ localStorage.setItem('gachaRngCollections',JSON.stringify(v)); }
+        function getEquipped(){ return localStorage.getItem('gachaRngEquipped')||''; }
+        function setEquipped(v){ localStorage.setItem('gachaRngEquipped',v); }
+        function getRollCount(){ return parseInt(localStorage.getItem('gachaRngRollCount')||'0'); }
+        function setRollCount(v){ localStorage.setItem('gachaRngRollCount',String(v)); }
+        function getBestItem(){ return localStorage.getItem('gachaRngBestItem')||''; }
+        function setBestItem(v){ localStorage.setItem('gachaRngBestItem',v); }
+        function getCoins(){ return parseInt(localStorage.getItem('gachaRngCoins')||'0'); }
+        function setCoins(v){ localStorage.setItem('gachaRngCoins',String(v)); updateCoinUI(); }
+        function getInventory(){ return JSON.parse(localStorage.getItem('gachaRngInventory')||'{}'); }
+        function setInventory(obj){ localStorage.setItem('gachaRngInventory',JSON.stringify(obj)); }
+
+        // DOM refs
+        const diceBtn = document.getElementById('diceBtn');
+        const autoBtn = document.getElementById('autoBtn');
+        const resultDiv = document.getElementById('result');
+        const rarityDiv = document.getElementById('rarity');
+        const galleryList = document.getElementById('galleryList');
+        const rollCountDiv = document.getElementById('rollCount');
+        const bestItemNameDiv = document.getElementById('bestItemName');
+        const bestItemRarityDiv = document.getElementById('bestItemRarity');
+        const coinCountSpan = document.getElementById('coinCount');
+        const shopList = document.getElementById('shopList');
+        const collectionBtn = document.getElementById('collectionBtn');
+        const inventoryTabBtn = document.getElementById('inventoryTabBtn');
+        const tabCollection = document.getElementById('tabCollection');
+        const tabInventory = document.getElementById('tabInventory');
+        const collectionPanel = document.getElementById('collectionPanel');
+        const inventoryPanel = document.getElementById('inventoryPanel');
+        const invPotions = document.getElementById('invPotions');
+        const invEquipment = document.getElementById('invEquipment');
+
+        // state
+        let collections = getCollections();
+        let equipped = getEquipped();
+        let rollCount = getRollCount();
+        let bestItem = getBestItem();
+        let inventory = getInventory(); // {id: qty}
+        let autoInterval = null;
+        let activePotions = JSON.parse(localStorage.getItem('gachaRngActivePotions')||'[]');
+
+        // cleanup potions on load and compute luck
+        function cleanupPotions(){
+            const now = Date.now();
+            activePotions = (activePotions || []).filter(p => p.expires > now);
+            localStorage.setItem('gachaRngActivePotions', JSON.stringify(activePotions));
+        }
+        cleanupPotions();
+
+        function getEquippedItem(){ if (!equipped) return null; return shopItems.find(s=>s.id===equipped) || null; }
+
+        // luck cap increased to 200%
+        function getLuckPercent(){
+            const potionLuck = (activePotions || []).reduce((s,p)=>s+p.amount,0);
+            const eq = getEquippedItem();
+            const eqLuck = eq && eq.luckBonus ? eq.luckBonus : 0;
+            return Math.min(potionLuck + eqLuck, 200);
+        }
+
+        function getCoinMultiplier(){
+            const eq = getEquippedItem();
+            return (eq && eq.coinMult) ? eq.coinMult : 1;
+        }
+
+        // helpers
+        function updateCoinUI(){ coinCountSpan.textContent = String(getCoins()); }
+        function denomFromChance(c){ return c>0? Math.round(1 / c) : Infinity; }
+        function rewardForChance(c){
+            const d = denomFromChance(c);
+            if (d <= 999) return 5;
+            if (d >= 1000 && d <= 999999) return 20;
+            return 100;
+        }
+
+        function updateStatsUI(){
+            rollCountDiv.textContent = String(rollCount);
+            if (bestItem){
+                const item = rngTable.find(i=>i.name===bestItem);
+                if (item){
+                    bestItemNameDiv.textContent = item.name;
+                    bestItemRarityDiv.textContent = item.rarity;
+                    if (item.color && item.color.startsWith('linear-gradient')) {
+                        bestItemNameDiv.style.background = item.color;
+                        bestItemNameDiv.style.webkitBackgroundClip = "text";
+                        bestItemNameDiv.style.webkitTextFillColor = "transparent";
+                    } else {
+                        bestItemNameDiv.style.background = 'none';
+                        bestItemNameDiv.style.color = item.color || '#fff';
+                    }
+                }
+            } else {
+                bestItemNameDiv.textContent = 'None';
+                bestItemRarityDiv.textContent = '-';
+            }
+        }
+
+        // render collection
+        function renderGallery(){
+            galleryList.innerHTML = '';
+            const sorted = [...rngTable].sort((a,b)=> (1/a.chance) - (1/b.chance)); // rare -> common
+            sorted.forEach(item=>{
+                const unlocked = collections.includes(item.name);
+                const li = document.createElement('li');
+                const left = document.createElement('div');
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = item.name;
+                nameSpan.style.fontWeight = '700';
+                if (item.color && item.color.startsWith('linear-gradient')){
+                    nameSpan.style.background = item.color;
+                    nameSpan.style.webkitBackgroundClip = "text";
+                    nameSpan.style.webkitTextFillColor = "transparent";
+                } else {
+                    nameSpan.style.color = item.color || '#fff';
+                }
+                left.appendChild(nameSpan);
+
+                const right = document.createElement('div');
+                const raritySpan = document.createElement('span');
+                raritySpan.textContent = item.rarity;
+                raritySpan.style.color = '#bbb';
+                raritySpan.style.marginRight = '8px';
+                right.appendChild(raritySpan);
+
+                if (unlocked){
+                    const eq = document.createElement('button');
+                    eq.className = 'equip-btn' + (false ? ' active' : ''); // collection items are cosmetic - no equip effect here
+                    eq.textContent = 'Owned';
+                    right.appendChild(eq);
+                } else {
+                    raritySpan.style.opacity = '0.6';
+                    nameSpan.style.opacity = '0.6';
+                    const lock = document.createElement('span'); lock.textContent = '🔒';
+                    right.appendChild(lock);
+                }
+
+                li.appendChild(left);
+                li.appendChild(right);
+                galleryList.appendChild(li);
+            });
+        }
+
+        // roll logic: apply luck multiplier only to items with chance < 1/1000 (denom > 1000)
+        function rollRNGOnce(){
+            cleanupPotions();
+            const luck = getLuckPercent(); // 0..200
+            // build adjusted weights (lighter and simpler)
+            const adjusted = rngTable.map(item => {
+                const denom = denomFromChance(item.chance);
+                let weight = item.chance;
+                // only boost items rarer than 1/1000
+                if (denom > 1000) {
+                    // multiply probability by (100% + luck%) = (1 + luck/100)
+                    weight = item.chance * (1 + (luck / 100));
+                }
+                return weight;
+            });
+            const total = adjusted.reduce((s,x) => s + x, 0);
+            if (total <= 0) return rngTable[rngTable.length - 1];
+            let r = Math.random() * total;
+            let cum = 0;
+            for (let i = 0; i < rngTable.length; i++){
+                cum += adjusted[i];
+                if (r <= cum) return rngTable[i];
+            }
+            return rngTable[rngTable.length - 1];
+        }
+
+        function updateCollections(name){
+            if (!collections.includes(name)){
+                collections.push(name);
+                setCollections(collections);
+                renderGallery();
+            }
+        }
+
+        function updateBestItem(name){
+            const newItem = rngTable.find(i=>i.name===name);
+            if (!bestItem){
+                bestItem = name; setBestItem(name); updateStatsUI();
+            } else {
+                const cur = rngTable.find(i=>i.name===bestItem);
+                if (newItem && cur && newItem.chance < cur.chance){
+                    bestItem = name; setBestItem(name); updateStatsUI();
+                }
+            }
+        }
+
+        // particle burst (lightweight)
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext && canvas.getContext('2d') || null;
+        function resizeCanvas(){ if (ctx){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; } }
+        window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+        function particleBurst(x, y, color){
+            if (!ctx) return;
+            const particles = [];
+            const max = 20;
+            for (let i=0;i<max;i++){
+                particles.push({
+                    x, y,
+                    vx:(Math.random()-0.5)*6,
+                    vy:(Math.random()-0.5)*6 - 2,
+                    life: Math.random()*700 + 500,
+                    size: Math.random()*3+1,
+                    c: color || `hsl(${Math.random()*360},80%,60%)`
+                });
+            }
+            const start = performance.now();
+            function frame(t){
+                ctx.clearRect(0,0,canvas.width,canvas.height);
+                const age = t - start;
+                let alive = false;
+                for (let p of particles){
+                    if (age < p.life){
+                        alive = true;
+                        p.x += p.vx * 0.9;
+                        p.y += p.vy * 0.9;
+                        p.vy += 0.12;
+                        ctx.globalAlpha = 1 - (age / p.life);
+                        ctx.fillStyle = p.c;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                        ctx.fill();
+                    }
+                }
+                ctx.globalAlpha = 1;
+                if (alive) requestAnimationFrame(frame);
+                else ctx.clearRect(0,0,canvas.width,canvas.height);
+            }
+            requestAnimationFrame(frame);
+        }
+
+        function showRareFlash(text, color){
+            const div = document.createElement('div');
+            div.className = 'rare-flash';
+            div.style.background = color || 'linear-gradient(90deg,#ffd700,#fff)';
+            div.style.color = '#062832';
+            div.textContent = text;
+            document.body.appendChild(div);
+            setTimeout(()=> div.remove(),1600);
+        }
+
+        // coin awarding uses equipment multiplier
+        function awardCoinsFor(item){
+            const base = rewardForChance(item.chance);
+            const total = Math.round(base * getCoinMultiplier());
+            setCoins(getCoins() + total);
+            return total;
+        }
+
+        // handle single roll
+        function handleRoll(){
+            if (diceBtn.disabled) return;
+            diceBtn.disabled = true;
+            diceBtn.classList.add('rolling');
+            resultDiv.textContent = '';
+            rarityDiv.textContent = '';
+            setTimeout(()=>{
+                const rng = rollRNGOnce();
+                // display
+                if (rng.color && rng.color.startsWith('linear-gradient')){
+                    resultDiv.style.background = rng.color;
+                    resultDiv.style.webkitBackgroundClip = "text";
+                    resultDiv.style.webkitTextFillColor = "transparent";
+                    resultDiv.style.color = '';
+                } else {
+                    resultDiv.style.background = '';
+                    resultDiv.style.webkitBackgroundClip = '';
+                    resultDiv.style.webkitTextFillColor = '';
+                    resultDiv.style.color = rng.color || '#fff';
+                }
+                resultDiv.textContent = rng.name;
+                rarityDiv.textContent = rng.rarity;
+
+                // update stats & collections
+                rollCount = rollCount + 1;
+                setRollCount(rollCount);
+                updateCollections(rng.name);
+                updateBestItem(rng.name);
+                updateStatsUI();
+
+                // coin reward (applies equipment multiplier)
+                const rewarded = awardCoinsFor(rng);
+                const d = document.createElement('div');
+                d.style.position='fixed'; d.style.right='18px'; d.style.top='18px';
+                d.style.padding='6px 10px'; d.style.background='rgba(0,0,0,0.6)'; d.style.borderRadius='8px';
+                d.style.zIndex = 80; d.style.fontWeight='700'; d.textContent = `+${rewarded} 🪙`;
+                document.body.appendChild(d);
+                setTimeout(()=>d.remove(),900);
+
+                // unique effect for very rare items (denom > 999)
+                const denom = denomFromChance(rng.chance);
+                if (denom > 999){
+                    const cx = window.innerWidth/2;
+                    const cy = window.innerHeight/2 - 60;
+                    particleBurst(cx, cy, '#ffd700');
+                    showRareFlash(rng.name.toUpperCase(), '#ffd700');
+                }
+
+                // unlock auto after 36 rolls
+                if (rollCount >= 36){
+                    autoBtn.classList.remove('locked');
+                    const lockSpan = autoBtn.querySelector('.auto-lock');
+                    if (lockSpan) lockSpan.remove();
+                }
+
+                diceBtn.disabled = false;
+                diceBtn.classList.remove('rolling');
+                updateCoinUI();
+                renderInventoryPanel(); // update inventory UI (coins changed may enable/disable buy)
+            }, 420);
+        }
+
+        // auto roll toggle
+        autoBtn.addEventListener('click', ()=>{
+            if (autoBtn.classList.contains('locked')) return;
+            if (autoInterval){
+                clearInterval(autoInterval); autoInterval = null;
+                autoBtn.textContent = 'Auto Roll';
+            } else {
+                autoBtn.textContent = 'Stop';
+                autoInterval = setInterval(()=> { if (!diceBtn.disabled) handleRoll(); }, 700);
+            }
+        });
+
+        // manual roll
+        diceBtn.addEventListener('click', handleRoll);
+
+        // shop render & buy (equipment now auto-equip on purchase if desired)
+        function renderShop(){
+            shopList.innerHTML = '';
+            shopItems.forEach(it=>{
+                const li = document.createElement('li');
+                li.className='shop-item';
+                const left = document.createElement('div');
+                left.innerHTML = `<strong>${it.name}</strong><div style="font-size:0.85em;color:#bbb">${it.desc}</div>`;
+                const right = document.createElement('div');
+                const buy = document.createElement('button');
+                buy.className='shop-buy';
+                buy.textContent = `${it.cost} 🪙`;
+                buy.disabled = getCoins() < it.cost;
+                buy.onclick = ()=> {
+                    if (getCoins() < it.cost) return;
+                    setCoins(getCoins() - it.cost);
+                    const inv = getInventory();
+                    inv[it.id] = (inv[it.id]||0) + 1;
+                    setInventory(inv);
+                    // if equipment, auto-equip after purchase (single equip slot)
+                    if (it.type === 'equipment'){
+                        equipped = it.id;
+                        setEquipped(it.id);
+                    }
+                    renderShop();
+                    renderInventoryPanel();
+                    renderGallery();
+                };
+                right.appendChild(buy);
+                li.appendChild(left);
+                li.appendChild(right);
+                shopList.appendChild(li);
+            });
+
+            // show active luck under shop (cap text updated to 200%)
+            const existing = document.getElementById('luckDisplay');
+            if (existing) existing.remove();
+            const p = document.createElement('div');
+            p.id = 'luckDisplay';
+            p.style.fontSize='0.9em';
+            p.style.color='#bbb';
+            p.style.marginTop='8px';
+            p.textContent = `Active Luck: ${getLuckPercent()}% (max 200%)`;
+            document.getElementById('shopBox').appendChild(p);
+        }
+
+        // inventory UI
+        function renderInventoryPanel(){
+            inventory = getInventory();
+            invPotions.innerHTML = '';
+            invEquipment.innerHTML = '';
+            // potions: list shop items of type potion
+            shopItems.filter(s=>s.type==='potion').forEach(p => {
+                const qty = inventory[p.id] || 0;
+                const li = document.createElement('li'); li.className='inv-item';
+                li.innerHTML = `<div><strong>${p.name}</strong><div class="meta">${p.desc}</div></div>`;
+                const right = document.createElement('div');
+                const qtySpan = document.createElement('div'); qtySpan.className='meta'; qtySpan.textContent = `x${qty}`;
+                const useBtn = document.createElement('button'); useBtn.className='equip-btn'; useBtn.style.marginLeft='8px';
+                useBtn.textContent = 'Use';
+                useBtn.disabled = qty <= 0;
+                useBtn.onclick = ()=> {
+                    if (inventory[p.id] && inventory[p.id] > 0){
+                        inventory[p.id] = inventory[p.id] - 1;
+                        setInventory(inventory);
+                        const now = Date.now();
+                        // ensure only one active potion of same id: extend duration instead of stacking amount
+                        const idx = activePotions.findIndex(ap => ap.id === p.id);
+                        if (idx >= 0) {
+                            // if existing still active, extend expiry by duration, otherwise reset to now+duration
+                            if (activePotions[idx].expires > now) {
+                                activePotions[idx].expires += p.duration;
+                            } else {
+                                activePotions[idx].expires = now + p.duration;
+                                activePotions[idx].amount = p.luck;
+                            }
+                        } else {
+                            activePotions.push({ id: p.id, amount: p.luck, expires: now + p.duration });
+                        }
+                        localStorage.setItem('gachaRngActivePotions', JSON.stringify(activePotions));
+                        cleanupPotions();
+                        renderInventoryPanel();
+                        renderShop();
+                        updateStatsUI();
+                    }
+                };
+                right.appendChild(qtySpan);
+                right.appendChild(useBtn);
+                li.appendChild(right);
+                invPotions.appendChild(li);
+            });
+            // equipment: items of type equipment
+            shopItems.filter(s=>s.type==='equipment').forEach(e => {
+                const qty = inventory[e.id] || 0;
+                const li = document.createElement('li'); li.className='inv-item';
+                li.innerHTML = `<div><strong>${e.name}</strong><div class="meta">${e.desc}</div></div>`;
+                const right = document.createElement('div');
+                const qtySpan = document.createElement('div'); qtySpan.className='meta'; qtySpan.textContent = `x${qty}`;
+                const equipBtn = document.createElement('button'); equipBtn.className='equip-btn'; equipBtn.style.marginLeft='8px';
+                equipBtn.textContent = (equipped === e.id) ? 'Equipped' : 'Equip';
+                equipBtn.disabled = qty <= 0;
+                equipBtn.onclick = ()=> {
+                    if (inventory[e.id] && inventory[e.id] > 0){
+                        // equip this (only one at time)
+                        equipped = e.id;
+                        setEquipped(e.id);
+                        renderInventoryPanel();
+                        renderShop();
+                        updateStatsUI();
+                    }
+                };
+                right.appendChild(qtySpan);
+                right.appendChild(equipBtn);
+                li.appendChild(right);
+                invEquipment.appendChild(li);
+            });
+        }
+
+        // collection/inventory tab switching
+        function activateTab(which){
+            if (which === 'collection'){
+                tabCollection.classList.add('active'); tabInventory.classList.remove('active');
+                collectionPanel.classList.add('active'); inventoryPanel.classList.remove('active');
+                collectionBtn.classList.remove('inactive'); inventoryTabBtn.classList.add('inactive');
+            } else {
+                tabCollection.classList.remove('active'); tabInventory.classList.add('active');
+                collectionPanel.classList.remove('active'); inventoryPanel.classList.add('active');
+                collectionBtn.classList.add('inactive'); inventoryTabBtn.classList.remove('inactive');
+            }
+        }
+        collectionBtn.addEventListener('click', ()=> activateTab('collection'));
+        inventoryTabBtn.addEventListener('click', ()=> activateTab('inventory'));
+        tabCollection.addEventListener('click', ()=> activateTab('collection'));
+        tabInventory.addEventListener('click', ()=> activateTab('inventory'));
+
+        // init and other helpers
+        function init(){
+            collections = getCollections();
+            rollCount = getRollCount();
+            bestItem = getBestItem();
+            inventory = getInventory();
+            equipped = getEquipped();
+            renderGallery();
+            renderShop();
+            renderInventoryPanel();
+            updateStatsUI();
+            updateCoinUI();
+
+            if (rollCount >= 36){
+                autoBtn.classList.remove('locked'); autoBtn.textContent='Auto Roll';
+            } else {
+                autoBtn.classList.add('locked');
+                autoBtn.innerHTML = 'Auto Roll <span class="auto-lock">locked</span>';
+            }
+        }
+        init();
+
+        // save on unload
+        window.addEventListener('beforeunload', ()=>{ if (autoInterval) clearInterval(autoInterval); setCollections(collections); setInventory(getInventory()); localStorage.setItem('gachaRngActivePotions', JSON.stringify(activePotions)); });
+    </script>
+</body>
+</html>
